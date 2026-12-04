@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Spirograph Playground</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.45 system-ui, sans-serif; color: #e2ebf8; background: #10151f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 66rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+    .eyebrow, .stats, label output { font: 0.8rem/1.4 ui-monospace, monospace; }
+    .eyebrow { letter-spacing: 0.18em; color: #76f4d4; margin: 0; }
+    h1 { margin: 0.25rem 0 0.5rem; font-size: clamp(1.9rem, 5vw, 3.6rem); line-height: 1.05; }
+    header > p:last-child { color: #b4c3d9; margin: 0 0 1.5rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; }
+    figure, aside { margin: 0; border: 1px solid #37465f; border-radius: 0.8rem; overflow: hidden; background: #151d2b; }
+    .stage { display: block; width: 100%; height: auto; aspect-ratio: 1; background-color: #101724;
+      background-image: radial-gradient(circle, #35465d 1px, transparent 1px); background-size: 18px 18px; }
+    figcaption { padding: 0.65rem 0.9rem; color: #b4c3d9; }
+    aside { padding: 1rem; }
+    h2 { font-size: 1rem; margin: 0 0 0.7rem; }
+    label { display: block; margin-top: 1rem; }
+    label output { float: right; color: #76f4d4; }
+    input[type=range] { display: block; width: 100%; margin: 0.4rem 0 0; accent-color: #76f4d4; }
+    select, button { border: 1px solid #455773; background: #202c40; color: inherit; border-radius: 0.4rem;
+      font: inherit; padding: 0.38rem 0.6rem; }
+    select { margin-left: 0.4rem; }
+    button { cursor: pointer; }
+    button:hover { background: #2b3e56; }
+    :focus-visible { outline: 2px solid #76f4d4; outline-offset: 3px; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .actions { margin-top: 1.3rem; }
+    .primary { color: #101724; background: #76f4d4; border-color: #76f4d4; font-weight: 700; }
+    .primary:hover { background: #a0ffea; }
+    @media (max-width: 42rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">GEOMETRIC DRAWING TOY</p>
+      <h1>Spirograph Playground</h1>
+      <p>Roll a wheel inside a ring and see what the pen draws.</p>
+    </header>
+    <div class="layout">
+      <figure>
+        <svg class="stage" viewBox="-110 -110 220 220" role="img" aria-label="Spirograph drawing preview">
+          <path id="trace" fill="none" stroke-width="0.6" stroke-linejoin="round" pathLength="1" />
+        </svg>
+        <figcaption class="stats" id="stats" aria-live="polite"></figcaption>
+      </figure>
+      <aside aria-labelledby="controls">
+        <h2 id="controls">Presets &amp; controls</h2>
+        <div class="buttons">
+          <button type="button" data-preset="rosette">Rosette</button>
+          <button type="button" data-preset="weave">Weave</button>
+          <button type="button" data-preset="star">Star</button>
+        </div>
+        <label for="ring">Ring radius <output id="ring-value"></output></label>
+        <input id="ring" type="range">
+        <label for="wheel">Wheel radius <output id="wheel-value"></output></label>
+        <input id="wheel" type="range">
+        <label for="offset">Pen offset <output id="offset-value"></output></label>
+        <input id="offset" type="range">
+        <label for="ink">Ink
+          <select id="ink">
+            <option value="#76f4d4">Mint</option>
+            <option value="#fca5c8">Rose</option>
+            <option value="#f9c975">Amber</option>
+          </select>
+        </label>
+        <div class="buttons actions">
+          <button type="button" id="replay">Replay</button>
+          <button type="button" id="save" class="primary">Save SVG</button>
+        </div>
+        <noscript>This toy needs JavaScript.</noscript>
+      </aside>
+    </div>
+  </main>
+  <script src="spirograph.js"></script>
+  <script>
+    'use strict';
+    const { curve, ranges, svg } = Spirograph;
+    const byId = id => document.getElementById(id);
+    const trace = byId('trace');
+    const ink = byId('ink');
+    const keys = Object.keys(ranges);
+    const presets = {
+      rosette: [84, 24, 79],
+      weave: [89, 17, 57],
+      star: [90, 18, 100],
+    };
+    let playing;
+    const settings = () => Object.fromEntries(keys.map(key => [key, byId(key).valueAsNumber]));
+
+    function draw() {
+      playing?.cancel();
+      const config = settings();
+      const { path, turns } = curve(config);
+      trace.setAttribute('d', path);
+      trace.setAttribute('stroke', ink.value);
+      for (const key of keys) byId(`${key}-value`).value = config[key] + (key === 'offset' ? '%' : '');
+      byId('stats').textContent = `${turns} ${turns === 1 ? 'turn' : 'turns'} around the ring to close the curve`;
+    }
+
+    function pick(name) {
+      keys.forEach((key, i) => { byId(key).value = presets[name][i]; });
+      draw();
+    }
+
+    for (const key of keys) {
+      const slider = byId(key);
+      [slider.min, slider.max] = ranges[key];
+      slider.addEventListener('input', draw);
+    }
+    for (const button of document.querySelectorAll('[data-preset]')) {
+      button.addEventListener('click', () => pick(button.dataset.preset));
+    }
+    ink.addEventListener('change', draw);
+    byId('replay').addEventListener('click', () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !trace.animate) return;
+      playing?.cancel();
+      playing = trace.animate([{ strokeDasharray: '1 1', strokeDashoffset: '1' },
+                               { strokeDasharray: '1 1', strokeDashoffset: '0' }],
+                              { duration: 2300 });
+    });
+    byId('save').addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([svg(settings(), ink.value)], { type: 'image/svg+xml' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'spirograph.svg';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    pick('rosette');
+  </script>
+</body>
+</html>
